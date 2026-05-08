@@ -1,0 +1,222 @@
+openapi: 3.0.3
+
+info:
+  title: IT pakalpojumu sniedzēja novērtēšanas API
+  version: 1.0.0
+  description: >
+    API paredzēta IT pakalpojumu sniedzēja novērtēšanai, izmantojot vairākus publiski pieejamus datu avotus: uzņēmuma reģistra datus, klientu atsauksmes, drošības ievainojamību datus un pakalpojuma statusa incidentus.
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Izstrādes vide
+
+paths:
+  /provider/validate:
+    get:
+      summary: Pārbauda, vai pakalpojumu sniedzējs eksistē
+      description: >
+        Meklē uzņēmumu OpenCorporates datu avotā pēc nosaukuma.
+        Šis solis nepieciešams, lai pirms novērtēšanas pārbaudītu,
+        vai ievadītais IT pakalpojumu sniedzējs ir eksistē.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Pakalpojumu sniedzēja nosaukums.
+          schema:
+            type: string
+          example: Microsoft
+      responses:
+        "200":
+          description: Uzņēmuma validācijas rezultāts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providerName:
+                    type: string
+                    example: Microsoft Corporation
+                  exists:
+                    type: boolean
+                    example: true
+                  country:
+                    type: string
+                    example: US
+                  source:
+                    type: string
+                    example: OpenCorporates
+
+  /provider/reviews:
+    get:
+      summary: Iegūst klientu atsauksmju datus
+      description: >
+        Iegūst klientu vērtējumu un atsauksmju skaitu no Google Places API.
+        Šie dati tiek izmantoti faktora “Uzticamība” un “Atbalsts klientiem” izvērtēšanai.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Pakalpojumu sniedzēja nosaukums
+          schema:
+            type: string
+          example: Microsoft Latvia
+      responses:
+        "200":
+          description: Atsauksmju dati
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providerName:
+                    type: string
+                    example: Microsoft Latvia
+                  rating:
+                    type: number
+                    example: 4.4
+                  reviewCount:
+                    type: integer
+                    example: 1250
+                  reliabilityScore:
+                    type: number
+                    description: Normalizēts uzticamības vērtējums skalā no 0 līdz 100.
+                    example: 88
+                  source:
+                    type: string
+                    example: Google Places API
+
+  /provider/security:
+    get:
+      summary: Iegūst drošības ievainojamību datus
+      description: >
+        Iegūst informāciju par zināmām ievainojamībām no CVE datubāzes.
+        Šie dati tiek izmantoti faktora “Drošība” izvērtēšanai.
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: Uzņēmuma vai produkta nosaukums
+          schema:
+            type: string
+          example: Microsoft Azure
+      responses:
+        "200":
+          description: Drošības ievainojamību dati
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keyword:
+                    type: string
+                    example: Microsoft Azure
+                  vulnerabilityCount:
+                    type: integer
+                    example: 42
+                  criticalCount:
+                    type: integer
+                    example: 3
+                  highCount:
+                    type: integer
+                    example: 11
+                  securityScore:
+                    type: number
+                    description: Normalizēts drošības vērtējums skalā no 0 līdz 100.
+                    example: 74
+                  source:
+                    type: string
+                    example: CVE API
+
+  /provider/incidents:
+    get:
+      summary: Iegūst pakalpojuma darbības incidentus
+      description: >
+        Iegūst pakalpojuma incidentus no pakalpojumu sniedzēja publiskās statusa lapas, piemēram, Statuspage API. Šie dati tiek izmantoti faktora “Pakalpojuma izpilde” izvērtēšanai.
+      parameters:
+        - name: statusUrl
+          in: query
+          required: true
+          description: Pakalpojumu sniedzēja status API adrese.
+          schema:
+            type: string
+          example: https://www.githubstatus.com/api/v2/incidents.json
+      responses:
+        "200":
+          description: Incidentu dati
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidentCount:
+                    type: integer
+                    example: 9
+                  majorIncidentCount:
+                    type: integer
+                    example: 2
+                  unresolvedIncidentCount:
+                    type: integer
+                    example: 1
+                  servicePerformanceScore:
+                    type: number
+                    description: Normalizēts pakalpojuma izpildes vērtējums skalā no 0 līdz 100.
+                    example: 82
+                  source:
+                    type: string
+                    example: Provider Status API
+
+  /provider/evaluate:
+    post:
+      summary: Aprēķina IT pakalpojumu sniedzēja gala novērtējumu
+      description: >
+        Apkopo iepriekš iegūtos faktoru vērtējumus un aprēķina kopējo
+        IT pakalpojumu sniedzēja novērtējumu skalā no 0 līdz 100.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - providerName
+                - securityScore
+                - reliabilityScore
+                - servicePerformanceScore
+              properties:
+                providerName:
+                  type: string
+                  example: GitHub
+                securityScore:
+                  type: number
+                  example: 74
+                reliabilityScore:
+                  type: number
+                  example: 88
+                servicePerformanceScore:
+                  type: number
+                  example: 82
+                customerSupportScore:
+                  type: number
+                  example: 80
+      responses:
+        "200":
+          description: Gala novērtējums
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providerName:
+                    type: string
+                    example: GitHub
+                  totalScore:
+                    type: number
+                    example: 81.4
+                  classification:
+                    type: string
+                    example: Piemērots
+                  evaluatedAt:
+                    type: string
+                    format: date-time
+                    example: "2026-05-08T12:00:00Z"
